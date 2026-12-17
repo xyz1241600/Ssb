@@ -1,0 +1,57 @@
+name: Build SSB Lecturette Pro APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip Android project
+        run: |
+          if [ -f "SSBLecturettePro-Android.zip" ]; then
+            echo "Extracting SSBLecturettePro-Android.zip..."
+            unzip -o SSBLecturettePro-Android.zip -d project
+          else
+            ZIP_FILE=$(find . -maxdepth 2 -name "*SSB*.zip" | head -n 1)
+            if [ -z "$ZIP_FILE" ]; then
+              echo "No SSB Lecturette ZIP file found in repo root."
+              exit 1
+            fi
+            echo "Extracting $ZIP_FILE..."
+            unzip -o "$ZIP_FILE" -d project
+          fi
+          ls -la project
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        working-directory: project
+        run: |
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK output
+        run: |
+          ls -lh project/app/build/outputs/apk/debug/
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SSBLecturettePro-debug-apk
+          path: project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
